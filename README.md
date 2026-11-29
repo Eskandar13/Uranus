@@ -5,6 +5,7 @@ Each project lives in its own folder:
 | Folder | Project |
 |---|---|
 | [`menu-platform/`](menu-platform/) | Multi-restaurant QR menu platform (Next.js). See its [README](menu-platform/README.md) and [deploy guide](menu-platform/docs/DEPLOY.md). |
+| [`moe-filters/`](moe-filters/) | Moe Filters website, official MANN-FILTER distributor in Syria (Next.js static export, English + Arabic). See its [README](moe-filters/README.md). |
 
 `.claude/skills/` holds shared Claude skills used across projects.
 
