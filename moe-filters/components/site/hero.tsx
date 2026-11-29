@@ -65,7 +65,7 @@ export function Hero({ d }: { d: Dict }) {
       {/* copy */}
       <motion.div
         style={{ y: textY, opacity: textOpacity }}
-        className="container-x relative z-10 flex min-h-[100svh] flex-col justify-end pb-40 pt-[52svh] sm:pb-44 lg:justify-center lg:pb-24 lg:pt-28"
+        className="container-x relative z-10 flex min-h-[100svh] flex-col justify-end pb-12 pt-[52svh] sm:pb-14 lg:justify-center lg:pb-24 lg:pt-28"
       >
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1, ease: EASE }}>
           <Eyebrow>{d.hero.eyebrow}</Eyebrow>
@@ -111,8 +111,8 @@ export function Hero({ d }: { d: Dict }) {
         </motion.div>
       </motion.div>
 
-      {/* spec strip */}
-      <div className="absolute inset-x-0 bottom-0 z-10">
+      {/* spec strip: in the flow under the buttons on phones and tablets, pinned to the bottom on desktop */}
+      <div className="relative z-10 lg:absolute lg:inset-x-0 lg:bottom-0">
         <div className="container-x">
           <motion.dl
             initial="hidden"
