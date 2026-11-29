@@ -24,6 +24,10 @@ On Netlify: *Add new project → Import an existing project → GitHub → Uranu
 **Branch** `main` and **Base directory** `moe-filters`. Build command and publish folder come from
 `netlify.toml`. Every push to `main` redeploys.
 
+Netlify is only the customer preview: its builds use the Netlify address for share links and the
+preview image, and tell search engines not to index the copy. Builds made anywhere else (the cPanel
+upload) use `https://moefilters.com` and are indexable. See `lib/metadata.ts`.
+
 ### cPanel (production, e.g. NameHero)
 
 The site is static, so it does **not** need cPanel's "Setup Node.js App".

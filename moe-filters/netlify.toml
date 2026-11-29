@@ -23,3 +23,6 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+    # Netlify is only the customer preview: keep it out of search results.
+    # (The cPanel upload of the same build does not use this file, so the real site stays indexable.)
+    X-Robots-Tag = "noindex, nofollow"

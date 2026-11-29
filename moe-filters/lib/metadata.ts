@@ -2,10 +2,20 @@ import type { Metadata, Viewport } from "next";
 import { getDict, type Locale } from "./i18n";
 import { SITE } from "./site";
 
+/*
+ * Netlify builds are the customer preview: Netlify sets NETLIFY=true and URL (the site's
+ * address) during the build. There, share links and the preview image use the Netlify
+ * address, and search engines are told not to index the copy. Every other build (the one
+ * uploaded to cPanel) uses the real domain and is indexable.
+ */
+const isNetlifyPreview = process.env.NETLIFY === "true" && Boolean(process.env.URL);
+const baseUrl = isNetlifyPreview ? process.env.URL! : SITE.url;
+
 export function buildMetadata(locale: Locale): Metadata {
   const d = getDict(locale);
   return {
-    metadataBase: new URL(SITE.url),
+    metadataBase: new URL(baseUrl),
+    ...(isNetlifyPreview && { robots: { index: false, follow: false } }),
     title: d.meta.title,
     description: d.meta.description,
     alternates: {
