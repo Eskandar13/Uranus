@@ -1,0 +1,10 @@
+{
+  "name": "uranus-our-work-media",
+  "private": true,
+  "description": "Turns originals in media-inbox/ into web-ready files for the site. Kept apart from the site so Netlify never installs ffmpeg or sharp.",
+  "type": "module",
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "sharp": "^0.34.3"
+  }
+}

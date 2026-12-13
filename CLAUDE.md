@@ -14,3 +14,11 @@ This folder is the git repository **Eskandar13/Uranus** (branch `main`): one fol
 
 - Next.js 16 static export (`out/`), English at `/` and Arabic (RTL) at `/ar/`. All copy is in `moe-filters/lib/i18n.ts`.
 - Run, build and deploy (Netlify now, cPanel static upload later): `moe-filters/README.md`.
+
+## `uranus-our-work/`: Uranus "Our Work" portfolio (ourwork.uranus-agency.com)
+
+- Next.js 16 static export (`out/`), English only, same stack as Moe Filters. Netlify preview first, then a static upload to NameHero cPanel.
+- Shows Uranus's own work only: no client names, deals or logos. Content: `content/categories.ts` and `content/works.json`. Contact settings: `lib/site.ts`.
+- Add work with `npm run media` (originals in `media-inbox/`, never committed). Stock placeholders are marked `"sample": true`; `npm run remove-samples` deletes them all.
+- Websites are added from their links (type `website` with `url`; a screenshot is the cover). Keep the media guard (no right-click save, drag or video download) on any new image or video.
+- Effects (planet, Warp Carousel, Aether Flow) load lazily and pause off screen; keep it that way. Run, add work and deploy: `uranus-our-work/README.md`.
