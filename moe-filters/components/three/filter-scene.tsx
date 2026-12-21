@@ -337,8 +337,8 @@ function FilterElement({ progress, reduced }: { progress: MotionValue<number>; r
 
 /**
  * Drives the canvas (frameloop "demand") at a capped rate instead of the screen's refresh rate:
- * 30 frames a second during the opening animation, 24 while the filter just turns, and 60 for a
- * moment after the pointer moves or the page scrolls. Weak devices get 24 / 20 / 30.
+ * 30 frames a second during the opening animation, 24 while the filter just turns, 30 while the
+ * page scrolls and 60 for a moment after the pointer moves. Weak devices get 24 / 20 / 24 / 30.
  */
 function FrameDriver({ progress, visible, focused, weak }: { progress: MotionValue<number>; visible: boolean; focused: boolean; weak: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -346,18 +346,22 @@ function FrameDriver({ progress, visible, focused, weak }: { progress: MotionVal
     if (!visible) return;
     let raf = 0;
     const openingUntil = performance.now() + 2500;
-    let activeUntil = 0;
+    let pointerUntil = 0;
+    let scrollUntil = 0;
     const gate = createFrameGate();
     const bump = () => {
-      activeUntil = performance.now() + 1200;
+      pointerUntil = performance.now() + 1200;
     };
     window.addEventListener("pointermove", bump, { passive: true });
-    const unsubscribe = progress.on("change", bump);
+    const unsubscribe = progress.on("change", () => {
+      scrollUntil = performance.now() + 600;
+    });
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       // another window has focus: finish the opening animation, then hold the last frame
       if (!focused && now > openingUntil) return;
-      const fps = now < activeUntil ? (weak ? 30 : 60) : now < openingUntil ? (weak ? 24 : 30) : weak ? 20 : 24;
+      const fps =
+        now < pointerUntil ? (weak ? 30 : 60) : now < scrollUntil || now < openingUntil ? (weak ? 24 : 30) : weak ? 20 : 24;
       if (gate(now, fps)) invalidate();
     };
     raf = requestAnimationFrame(loop);

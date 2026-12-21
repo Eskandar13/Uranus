@@ -68,7 +68,9 @@ would otherwise redraw them 144 times a second). Helpers live in `lib/perf.ts`.
 - **No endless decorative loops on screen.** While any animation runs, the browser redraws the whole page at the
   screen's refresh rate, and that (not the 3D) was most of the load. So the pulsing dots pulse 3 times each time
   they come into view, and the "Scroll" hint sweeps 4 times and fades once the visitor scrolls.
-- Each effect stops when scrolled off screen. CSS animations (spinning graphics, tape) and the card drawings' loops
+- The yellow tape slides with the page scroll and stops when the page stops (it used about a quarter of the GPU
+  when it moved on its own). The 3D drops to 30 frames a second while the page scrolls.
+- Each effect stops when scrolled off screen. CSS animations (spinning graphics) and the card drawings' loops
   pause out of view and restart about a quarter of a screen early, so they always look like they run.
 - The 3D scene is built once the page has painted and the browser is idle, and holds its last frame while another
   window has focus. The carousel paints its card pictures only when it gets within a screen.

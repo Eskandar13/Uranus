@@ -1,17 +1,57 @@
+"use client";
+
+import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
+import { useCallback, useEffect, useRef } from "react";
 import { Roundel } from "@/components/brand/logo";
 import type { Dict } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+/** Pixels the tape slides for each pixel the page scrolls. */
+const SPEED = 0.6;
+
+/**
+ * One band of the tape. It slides with the page scroll and stops when the page stops, so it
+ * costs nothing while the visitor reads. (A tape that moved on its own kept the browser redrawing
+ * the whole page at the screen's refresh rate, about a quarter of the GPU in our measurements.)
+ */
 function Track({ items, reverse, tone }: { items: string[]; reverse?: boolean; tone: "signal" | "ink" }) {
   const row = [...items, ...items, ...items];
+  const ref = useRef<HTMLDivElement>(null);
+  const half = useRef(0);
+  const reduce = useReducedMotion();
+  const { scrollY } = useScroll();
+  const x = useMotionValue(0);
+
+  const update = useCallback(
+    (y: number) => {
+      const h = half.current;
+      if (!h || reduce) return;
+      // the band holds two identical copies, so shifting by half its width loops seamlessly
+      const offset = (((y * SPEED) % h) + h) % h;
+      x.set(reverse ? offset - h : -offset);
+    },
+    [reverse, reduce, x],
+  );
+
+  useMotionValueEvent(scrollY, "change", update);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      half.current = el.scrollWidth / 2;
+      update(scrollY.get());
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollY, update]);
+
   return (
-    <div dir="ltr" className="flex w-max" style={{ ["--marquee-duration" as string]: "48s" }}>
+    <motion.div ref={ref} dir="ltr" className="flex w-max will-change-transform" style={{ x }}>
       {[0, 1].map((copy) => (
-        <ul
-          key={copy}
-          aria-hidden={copy === 1}
-          className={cn("flex shrink-0 items-center", reverse ? "animate-marquee-rev" : "animate-marquee")}
-        >
+        <ul key={copy} aria-hidden={copy === 1} className="flex shrink-0 items-center">
           {row.map((t, i) => (
             <li key={`${copy}-${i}`} className="flex items-center">
               <span
@@ -31,11 +71,11 @@ function Track({ items, reverse, tone }: { items: string[]; reverse?: boolean; t
           ))}
         </ul>
       ))}
-    </div>
+    </motion.div>
   );
 }
 
-/** Two crossing bands of type, like tape across the page. */
+/** Two crossing bands of type, like tape across the page. They slide in opposite directions as you scroll. */
 export function Tape({ d }: { d: Dict }) {
   const rtl = d.dir === "rtl";
   return (
