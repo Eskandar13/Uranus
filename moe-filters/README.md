@@ -54,6 +54,22 @@ The site is static, so it does **not** need cPanel's "Setup Node.js App".
 | Sections | `components/site/*` |
 | 3D filter in the hero | `components/three/filter-scene.tsx` |
 
+## Performance
+
+The animated parts redraw at capped rates instead of the screen's refresh rate (a 144 Hz screen
+would otherwise redraw them 144 times a second). Helpers live in `lib/perf.ts`.
+
+| Part | Redraws per second | Canvas resolution |
+| --- | --- | --- |
+| 3D filter (hero) | 30 while it turns, 60 for a moment after the mouse moves or the page scrolls | at most 1.5x |
+| Filtration simulation | 30, 60 while the pointer stirs the flow | at most 1.5x |
+| Warp Carousel | 60 in the fast part of a spin, 30 in its slow end, none while resting | at most 1.5x |
+
+- Each stops completely when scrolled off screen. CSS animations (spinning graphics, tape, pulsing dots) and the card
+  drawings' loops pause when more than a screen away and restart a screen early, so they always look like they run.
+- Weak devices (4 cores or fewer, or 4 GB of memory or less) get 24–30 redraws a second, 1.25x resolution and fewer dust particles.
+- The film grain and the blurred hero glows were measured and cost nothing noticeable, so they stay.
+
 ## Accessibility and fallbacks
 
 - Respects "reduce motion": smooth scroll, 3D dust and scroll effects switch off.

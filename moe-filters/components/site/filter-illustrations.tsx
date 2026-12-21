@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, useInView, useReducedMotion, type Variants } from "motion/react";
+import { createContext, useContext, useRef } from "react";
 import type { FilterKey } from "@/lib/i18n";
 
 /*
@@ -17,6 +18,18 @@ const draw: Variants = {
     transition: { pathLength: { duration: 1.6, ease: [0.65, 0, 0.35, 1] as const, delay: 0.1 + i * 0.08 }, opacity: { duration: 0.2, delay: 0.1 + i * 0.08 } },
   }),
 };
+
+/**
+ * Whether the looping parts (drops, flow, dust, gears) should run: only while the drawing is
+ * within about one screen of the viewport, so they already move when you arrive, and never for
+ * people who prefer reduced motion.
+ */
+const LoopsOn = createContext(true);
+function useLoops() {
+  const near = useContext(LoopsOn);
+  const reduce = useReducedMotion();
+  return near && !reduce;
+}
 
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const A = "var(--ill-accent)";
@@ -80,8 +93,7 @@ function gearPath(cx: number, cy: number, r: number, teeth: number, depth: numbe
 }
 
 function Drops() {
-  const reduce = useReducedMotion();
-  if (reduce) return null;
+  if (!useLoops()) return null;
   return (
     <g fill={A}>
       {[0, 1, 2].map((i) => (
@@ -98,6 +110,7 @@ function Drops() {
 }
 
 function Oil() {
+  const loops = useLoops();
   return (
     <Frame label="Oil filter">
       <Drops />
@@ -121,8 +134,9 @@ function Oil() {
         {...S}
         stroke={A}
         strokeDasharray="4 8"
+        key={String(loops)}
         initial={{ strokeDashoffset: 0 }}
-        animate={{ strokeDashoffset: -48 }}
+        animate={loops ? { strokeDashoffset: -48 } : undefined}
         transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
       />
     </Frame>
@@ -130,8 +144,7 @@ function Oil() {
 }
 
 function Flow({ y, x0, x1, delay, stop }: { y: number; x0: number; x1: number; delay: number; stop?: number }) {
-  const reduce = useReducedMotion();
-  if (reduce) return null;
+  if (!useLoops()) return null;
   return (
     <motion.circle
       r={stop ? 3.2 : 2}
@@ -171,14 +184,14 @@ function Air() {
 }
 
 function Cabin() {
-  const reduce = useReducedMotion();
+  const loops = useLoops();
   return (
     <Frame label="Cabin filter">
       <P i={0} d="M110,120 L290,120 L290,280 L110,280 Z" />
       <P i={1} d={zigzag(110, 120, 180, 160, 22)} strokeWidth={1.1} opacity={0.7} />
       <motion.rect variants={draw} custom={2} x="110" y="112" width="180" height="8" fill={A} stroke="none" />
       {/* pollen and leaves caught on the face */}
-      {!reduce &&
+      {loops &&
         [
           [150, 60],
           [210, 40],
@@ -205,7 +218,7 @@ function Cabin() {
           {...S}
           stroke={A}
           initial={{ opacity: 0.2 }}
-          animate={reduce ? undefined : { opacity: [0.2, 1, 0.2] }}
+          animate={loops ? { opacity: [0.2, 1, 0.2] } : undefined}
           transition={{ duration: 1.8, repeat: Infinity, delay: k * 0.3 }}
         />
       ))}
@@ -214,7 +227,7 @@ function Cabin() {
 }
 
 function Fuel() {
-  const reduce = useReducedMotion();
+  const loops = useLoops();
   const line = "M10,250 C70,250 70,200 120,200 L280,200 C330,200 330,150 390,150";
   return (
     <Frame label="Fuel filter">
@@ -227,7 +240,7 @@ function Fuel() {
       ))}
       <motion.rect variants={draw} custom={4} x="186" y="160" width="28" height="80" fill={A} stroke="none" opacity={0.95} />
       {/* droplets travelling the line */}
-      {!reduce &&
+      {loops &&
         [0, 1, 2, 3, 4].map((k) => (
           <circle key={k} r="4.5" fill={A}>
             <animateMotion dur="3.2s" repeatCount="indefinite" begin={`${k * 0.64}s`} path={line} />
@@ -235,7 +248,7 @@ function Fuel() {
         ))}
       {/* water separated into the bowl */}
       <P i={5} d="M180,240 L180,290 C180,312 220,312 220,290 L220,240" />
-      {!reduce && (
+      {loops && (
         <motion.path
           d="M186,292 C186,304 214,304 214,292 Z"
           fill="currentColor"
@@ -251,12 +264,13 @@ function Fuel() {
 }
 
 function Atf() {
-  const reduce = useReducedMotion();
+  const loops = useLoops();
   return (
     <Frame label="Transmission filter">
       <motion.g
         style={{ originX: "150px", originY: "150px" }}
-        animate={reduce ? undefined : { rotate: 360 }}
+        key={`big-${loops}`}
+        animate={loops ? { rotate: 360 } : undefined}
         transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
       >
         <P i={0} d={gearPath(150, 150, 70, 14, 12)} />
@@ -264,7 +278,8 @@ function Atf() {
       </motion.g>
       <motion.g
         style={{ originX: "262px", originY: "112px" }}
-        animate={reduce ? undefined : { rotate: -560 }}
+        key={`small-${loops}`}
+        animate={loops ? { rotate: -560 } : undefined}
         transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
       >
         <P i={2} d={gearPath(262, 112, 40, 9, 10)} />
@@ -278,17 +293,17 @@ function Atf() {
   );
 }
 
+const ART: Record<FilterKey, () => React.JSX.Element> = { oil: Oil, air: Air, cabin: Cabin, fuel: Fuel, atf: Atf };
+
 export function FilterIllustration({ k }: { k: FilterKey }) {
-  switch (k) {
-    case "oil":
-      return <Oil />;
-    case "air":
-      return <Air />;
-    case "cabin":
-      return <Cabin />;
-    case "fuel":
-      return <Fuel />;
-    case "atf":
-      return <Atf />;
-  }
+  const ref = useRef<HTMLDivElement>(null);
+  const near = useInView(ref, { margin: "100% 0px 100% 0px" });
+  const Art = ART[k];
+  return (
+    <div ref={ref} className="h-full w-full">
+      <LoopsOn.Provider value={near}>
+        <Art />
+      </LoopsOn.Provider>
+    </div>
+  );
 }

@@ -4,6 +4,7 @@
 // 140+ more hand-made React components at https://studios.lou15.com/?ref=21st-code
 
 import * as React from "react";
+import { createFrameGate, isWeakDevice, maxCanvasDpr } from "@/lib/perf";
 
 /** The small graphic under each numeral. */
 export type WarpCardDetail = "slider" | "ring" | "wave" | "cross" | "none";
@@ -1118,7 +1119,7 @@ export function WarpCarousel({
     let unit = 1;
     const resize = () => {
       const r = wrap.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = maxCanvasDpr(); // Moe Filters: at most 1.5x (was 2x)
       W = Math.max(2, Math.round(r.width * dpr));
       H = Math.max(2, Math.round(r.height * dpr));
       if (canvas.width !== W) canvas.width = W;
@@ -1226,6 +1227,12 @@ export function WarpCarousel({
       }
     };
 
+    // Moe Filters: capped redraw rate instead of the screen's refresh rate (60 during the fast part
+    // of a spin or a drag, 30 in its slow tail, 30 on weak devices), and no redraws while resting:
+    // the loop sleeps on a timer until the next autoplay spin.
+    const weakDevice = isWeakDevice();
+    const gate = createFrameGate();
+    let wake = 0;
     const loop = () => {
       raf = 0;
       if (disposed || !L.visible) return;
@@ -1236,11 +1243,27 @@ export function WarpCarousel({
         L.autoPending = true;
         request(lastIndex.current + p.stepN);
       }
-      draw(now);
-      const busy = p.seconds === undefined && (L.mode !== "rest" || p.autoplay);
-      if (busy) raf = requestAnimationFrame(loop);
+      if (p.seconds !== undefined) {
+        draw(now);
+        return;
+      }
+      if (L.mode !== "rest") {
+        const fast = L.mode !== "spin" || (now - L.t0) * 30 < 45;
+        if (gate(now * 1000, weakDevice ? 30 : fast ? 60 : 30)) draw(now);
+        raf = requestAnimationFrame(loop);
+      } else if (p.autoplay) {
+        window.clearTimeout(wake);
+        wake = window.setTimeout(() => {
+          wake = 0;
+          kick();
+        }, Math.max(16, (L.nextAuto - now) * 1000));
+      }
     };
     const kick = () => {
+      if (wake) {
+        window.clearTimeout(wake);
+        wake = 0;
+      }
       if (!raf && !disposed && L.visible) raf = requestAnimationFrame(loop);
     };
     handles.current = { kick, draw: () => draw(performance.now() / 1000) };
@@ -1319,6 +1342,7 @@ export function WarpCarousel({
     return () => {
       disposed = true;
       if (raf) cancelAnimationFrame(raf);
+      if (wake) window.clearTimeout(wake);
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);

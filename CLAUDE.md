@@ -14,6 +14,7 @@ This folder is the git repository **Eskandar13/Uranus** (branch `main`): one fol
 
 - Next.js 16 static export (`out/`), English at `/` and Arabic (RTL) at `/ar/`. All copy is in `moe-filters/lib/i18n.ts`.
 - Run, build and deploy (Netlify now, cPanel static upload later): `moe-filters/README.md`.
+- Effects (3D hero, filtration simulation, Warp Carousel) redraw at capped rates (24–60 per second, never the screen's refresh rate), render at most 1.5x, and pause off screen (`moe-filters/lib/perf.ts`). Keep it that way for anything new that animates.
 
 ## `uranus-our-work/`: Uranus "Our Work" portfolio (ourwork.uranus-agency.com)
 

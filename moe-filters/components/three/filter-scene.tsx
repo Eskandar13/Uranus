@@ -1,6 +1,7 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { createFrameGate, isWeakDevice, maxCanvasDpr } from "@/lib/perf";
 import { Environment, Lightformer } from "@react-three/drei";
 import type { MotionValue } from "motion/react";
 import { Component, useEffect, useMemo, useRef, useState } from "react";
@@ -334,9 +335,55 @@ function FilterElement({ progress, reduced }: { progress: MotionValue<number>; r
   );
 }
 
-function Rig({ progress, reduced, mobile }: { progress: MotionValue<number>; reduced: boolean; mobile: boolean }) {
+/**
+ * Drives the canvas (frameloop "demand") at a capped rate instead of the screen's refresh rate:
+ * 30 frames a second while the filter just turns, 60 for a moment after the pointer moves or the
+ * page scrolls and during the opening animation. Weak devices get 24 / 30.
+ */
+function FrameDriver({ progress, visible, weak }: { progress: MotionValue<number>; visible: boolean; weak: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!visible) return;
+    let raf = 0;
+    let activeUntil = performance.now() + 2500; // opening animation
+    const gate = createFrameGate();
+    const bump = () => {
+      activeUntil = performance.now() + 1200;
+    };
+    window.addEventListener("pointermove", bump, { passive: true });
+    const unsubscribe = progress.on("change", bump);
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const active = now < activeUntil;
+      const fps = weak ? (active ? 30 : 24) : active ? 60 : 30;
+      if (gate(now, fps)) invalidate();
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", bump);
+      unsubscribe();
+    };
+  }, [invalidate, progress, visible, weak]);
+  return null;
+}
+
+function Rig({
+  progress,
+  reduced,
+  mobile,
+  weak,
+  visible,
+}: {
+  progress: MotionValue<number>;
+  reduced: boolean;
+  mobile: boolean;
+  weak: boolean;
+  visible: boolean;
+}) {
   return (
     <>
+      <FrameDriver progress={progress} visible={visible} weak={weak || reduced} />
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 5, 4]} intensity={1.9} color="#fff4d6" />
       <directionalLight position={[-4, 1.5, -3]} intensity={1.6} color="#46c486" />
@@ -348,7 +395,7 @@ function Rig({ progress, reduced, mobile }: { progress: MotionValue<number>; red
       </Environment>
       <group scale={mobile ? 0.8 : 0.8}>
         <FilterElement progress={progress} reduced={reduced} />
-        {!reduced && <Dust count={mobile ? 420 : 900} progress={progress} />}
+        {!reduced && <Dust count={weak ? 300 : mobile ? 420 : 900} progress={progress} />}
       </group>
     </>
   );
@@ -384,13 +431,16 @@ export default function FilterScene({
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
-  const [env, setEnv] = useState<{ ok: boolean; reduced: boolean; mobile: boolean } | null>(null);
+  const [env, setEnv] = useState<{ ok: boolean; reduced: boolean; mobile: boolean; weak: boolean; dpr: number } | null>(null);
 
   useEffect(() => {
+    const weak = isWeakDevice();
     setEnv({
       ok: hasWebGL(),
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       mobile: window.matchMedia("(max-width: 768px)").matches,
+      weak,
+      dpr: maxCanvasDpr(weak),
     });
     const el = wrap.current;
     if (!el) return;
@@ -405,14 +455,14 @@ export default function FilterScene({
       {env?.ok && (
         <GLBoundary fallback={fallback}>
           <Canvas
-            frameloop={visible ? "always" : "never"}
-            dpr={[1, env.mobile ? 1.5 : 1.75]}
+            frameloop={visible ? "demand" : "never"}
+            dpr={[1, env.dpr]}
             camera={{ position: [0, 0.35, 6.2], fov: 32 }}
             gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
             style={{ background: "transparent" }}
             aria-hidden
           >
-            <Rig progress={progress} reduced={env.reduced} mobile={env.mobile} />
+            <Rig progress={progress} reduced={env.reduced} mobile={env.mobile} weak={env.weak} visible={visible} />
           </Canvas>
         </GLBoundary>
       )}

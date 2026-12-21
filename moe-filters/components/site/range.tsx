@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FilterIllustration } from "@/components/site/filter-illustrations";
 import { Eyebrow, Reveal, SplitWords } from "@/components/motion/primitives";
 import type { Dict, FilterItem } from "@/lib/i18n";
@@ -19,6 +19,23 @@ const THEMES: Theme[] = [
   { card: "bg-ink-2 border-line-strong", text: "text-fg", muted: "text-fg-muted", line: "border-line", accent: "#46c486", chip: "bg-leaf text-ink-fg", art: "bg-forest/60 text-fg/80", btn: "btn-signal" },
 ];
 
+/**
+ * true on wide screens (lg and up), false on narrower ones, null before the page is interactive.
+ * Each card has a large drawing for wide screens and a small one for phones; once we know the
+ * screen size only the one that is shown is kept, so the hidden copy doesn't keep animating.
+ */
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState<boolean | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return desktop;
+}
+
 function Card({
   item,
   i,
@@ -33,6 +50,7 @@ function Card({
   progress: MotionValue<number>;
 }) {
   const reduce = useReducedMotion();
+  const desktop = useIsDesktop();
   const t = THEMES[i % THEMES.length];
   const start = i / n;
   const scale = useTransform(progress, [start, 1], [1, reduce ? 1 : 1 - (n - i) * 0.035]);
@@ -93,14 +111,12 @@ function Card({
             {item.tag}
           </span>
           <div className="bg-blueprint absolute inset-0 opacity-60 [mask-image:radial-gradient(circle_at_50%_50%,black,transparent_70%)]" />
-          <div className="absolute inset-[9%]">
-            <FilterIllustration k={item.key} />
-          </div>
+          <div className="absolute inset-[9%]">{desktop !== false && <FilterIllustration k={item.key} />}</div>
         </div>
 
         {/* mobile art strip */}
         <div className={cn("pointer-events-none absolute end-2 top-14 h-36 w-36 opacity-35 sm:h-52 sm:w-52 lg:hidden", t.text)} style={{ ["--ill-accent" as string]: t.accent }}>
-          <FilterIllustration k={item.key} />
+          {desktop !== true && <FilterIllustration k={item.key} />}
         </div>
 
         <motion.div aria-hidden style={{ opacity: dim }} className="pointer-events-none absolute inset-0 bg-ink" />

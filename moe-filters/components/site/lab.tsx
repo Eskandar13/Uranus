@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Eyebrow, Reveal, SplitWords } from "@/components/motion/primitives";
 import type { Dict } from "@/lib/i18n";
+import { createFrameGate, isWeakDevice, maxCanvasDpr } from "@/lib/perf";
 import { cn } from "@/lib/utils";
 
 /*
@@ -73,7 +74,7 @@ export function Lab({ d }: { d: Dict }) {
 
     const resize = () => {
       const r = wrap.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = maxCanvasDpr();
       W = r.width;
       H = r.height;
       canvas.width = Math.round(W * dpr);
@@ -293,9 +294,16 @@ export function Lab({ d }: { d: Dict }) {
       }
     };
 
+    // capped rate: 30 frames a second (60 while the pointer stirs the flow), 24 on weak devices
+    const weak = isWeakDevice();
+    const gate = createFrameGate();
     const loop = (now: number) => {
       raf = 0;
       if (!visible) return;
+      if (!gate(now, weak ? 24 : pointer.active ? 60 : 30)) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const time = now / 1000;

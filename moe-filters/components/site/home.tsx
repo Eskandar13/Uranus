@@ -1,3 +1,4 @@
+import { OffscreenPause } from "@/components/motion/offscreen-pause";
 import { About } from "@/components/site/about";
 import { Contact, Footer } from "@/components/site/contact";
 import { Finder } from "@/components/site/finder";
@@ -53,6 +54,7 @@ export function Home({ locale }: { locale: Locale }) {
         </div>
       </main>
       <Footer d={d} />
+      <OffscreenPause />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </>
   );

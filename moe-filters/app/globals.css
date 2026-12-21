@@ -442,6 +442,13 @@ html.lenis body {
   }
 }
 
+/* Sections more than a screen away pause their CSS animations (components/motion/offscreen-pause.tsx). */
+[data-offscreen] *,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
