@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { effectsPaused, onEffectsPause } from "@/lib/effects-pause";
 
 /**
  * Aether Flow — a drifting particle network that parts around the pointer.
@@ -220,7 +221,12 @@ export function AetherFlow({
     let onScreen = false;
     const frame = (now: number) => {
       raf = 0;
-      if (!onScreen || document.hidden) return;
+      if (!onScreen || document.hidden || effectsPaused()) return;
+      // Uranus edit: 30 redraws a second while it drifts, 60 while the mouse plays with it.
+      if (last && now - last < 1000 / (mouse.on ? 60 : 30) - 3) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const k = last ? Math.min((now - last) / 16.667, 3) : 1;
       last = now;
       step(k);
@@ -228,7 +234,7 @@ export function AetherFlow({
       raf = requestAnimationFrame(frame);
     };
     const wake = () => {
-      if (reduce || raf || !onScreen || document.hidden) return;
+      if (reduce || raf || !onScreen || document.hidden || effectsPaused()) return;
       last = 0;
       raf = requestAnimationFrame(frame);
     };
@@ -248,6 +254,11 @@ export function AetherFlow({
     io.observe(canvas);
     const onVis = () => wake();
     document.addEventListener("visibilitychange", onVis);
+    const offPause = onEffectsPause((paused) => {
+      if (!paused) return wake();
+      cancelAnimationFrame(raf);
+      raf = 0;
+    });
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -267,6 +278,7 @@ export function AetherFlow({
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      offPause();
       area.removeEventListener("pointermove", onMove);
       area.removeEventListener("pointerleave", onLeave);
     };

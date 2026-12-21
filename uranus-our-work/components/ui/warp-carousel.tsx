@@ -4,6 +4,7 @@
 // 140+ more hand-made React components at https://studios.lou15.com/?ref=21st-code
 
 import * as React from "react";
+import { effectsPaused, onEffectsPause } from "@/lib/effects-pause";
 
 /** The small graphic under each numeral. */
 export type WarpCardDetail = "slider" | "ring" | "wave" | "cross" | "none";
@@ -1122,7 +1123,8 @@ export function WarpCarousel({
     let unit = 1;
     const resize = () => {
       const r = wrap.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Uranus edit: capped at 1.5x (was 2x), a third fewer pixels on dense screens.
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = Math.max(2, Math.round(r.width * dpr));
       H = Math.max(2, Math.round(r.height * dpr));
       if (canvas.width !== W) canvas.width = W;
@@ -1230,10 +1232,17 @@ export function WarpCarousel({
       }
     };
 
+    let lastDraw = 0;
     const loop = () => {
       raf = 0;
       if (disposed || !L.visible) return;
       const now = performance.now() / 1000;
+      // Uranus edit: at most 60 redraws a second, also on 120 and 144 Hz screens.
+      if (now - lastDraw < 1 / 60 - 0.003) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      lastDraw = now;
       const p = props.current;
       if (p.seconds === undefined && p.autoplay && L.mode !== "drag" && L.mode !== "spring" && now >= L.nextAuto) {
         L.nextAuto = Math.max(L.nextAuto + p.gap, now + p.gap * 0.5);
@@ -1287,11 +1296,12 @@ export function WarpCarousel({
     let inView = true;
     const io = new IntersectionObserver((ents) => {
       inView = ents.some((e) => e.isIntersecting);
-      setVisible(inView && document.visibilityState === "visible");
+      setVisible(inView && document.visibilityState === "visible" && !effectsPaused());
     });
     io.observe(wrap);
-    const onVis = () => setVisible(inView && document.visibilityState === "visible");
+    const onVis = () => setVisible(inView && document.visibilityState === "visible" && !effectsPaused());
     document.addEventListener("visibilitychange", onVis);
+    const offPause = onEffectsPause(onVis);
 
     let lost = false;
     const onLost = (e: Event) => {
@@ -1326,6 +1336,7 @@ export function WarpCarousel({
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      offPause();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       fonts?.removeEventListener?.("loadingdone", repaint);

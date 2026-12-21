@@ -21,4 +21,4 @@ This folder is the git repository **Eskandar13/Uranus** (branch `main`): one fol
 - Shows Uranus's own work only: no client names, deals or logos. Content: `content/categories.ts` and `content/works.json`. Contact settings: `lib/site.ts`.
 - Add work with `npm run media` (originals in `media-inbox/`, never committed). Stock placeholders are marked `"sample": true`; `npm run remove-samples` deletes them all.
 - Websites are added from their links (type `website` with `url`; a screenshot is the cover). Keep the media guard (no right-click save, drag or video download) on any new image or video.
-- Effects (planet, Warp Carousel, Aether Flow) load lazily and pause off screen; keep it that way. Run, add work and deploy: `uranus-our-work/README.md`.
+- Effects (planet, Warp Carousel, Aether Flow) load lazily, pause off screen and under the viewer, and redraw at capped rates (30–60 per second); keep it that way and avoid new background blurs. Run, add work and deploy: `uranus-our-work/README.md`.

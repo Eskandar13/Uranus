@@ -1,6 +1,6 @@
 # Netlify: this site is a static export (next.config.ts → output: "export"),
 # so Netlify only needs to run the build and serve the `out/` folder.
-# In the Netlify UI set Base directory = moe-filters; everything else comes from here.
+# In the Netlify UI set Base directory = uranus-our-work and branch = main; everything else comes from here.
 [build]
   command = "npm run build"
   publish = "out"

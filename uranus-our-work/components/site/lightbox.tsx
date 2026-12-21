@@ -8,6 +8,7 @@ import { useLenis } from "@/components/motion/smooth-scroll";
 import { EASE } from "@/components/motion/primitives";
 import { hostOf, ratio, type Work } from "@/lib/work-shape";
 import { cn } from "@/lib/utils";
+import { pauseEffects } from "@/lib/effects-pause";
 
 /** Fits a box of the given shape into the space left for the stage (minus `extraRem` for a button under it). */
 function stageSize(aspect: string | undefined, extraRem = 0): React.CSSProperties {
@@ -88,12 +89,12 @@ function Slides({ work, trackRef }: { work: Work; trackRef: React.RefObject<HTML
             ))}
           </div>
           {at > 0 && (
-            <button type="button" onClick={() => go(at - 1)} aria-label="Previous slide" className="absolute left-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-abyss/60 backdrop-blur">
+            <button type="button" onClick={() => go(at - 1)} aria-label="Previous slide" className="absolute left-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-abyss/80">
               <ChevronLeft className="size-4" />
             </button>
           )}
           {at < images.length - 1 && (
-            <button type="button" onClick={() => go(at + 1)} aria-label="Next slide" className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-abyss/60 backdrop-blur">
+            <button type="button" onClick={() => go(at + 1)} aria-label="Next slide" className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-abyss/80">
               <ChevronRight className="size-4" />
             </button>
           )}
@@ -183,10 +184,13 @@ export function Lightbox({
     const overflow = html.style.overflow;
     html.style.overflow = "hidden";
     lenis?.stop();
+    // Nothing under the viewer can be seen, so the planet, carousel and loops stop drawing.
+    const resume = pauseEffects();
     closeBtn.current?.focus();
     return () => {
       html.style.overflow = overflow;
       lenis?.start();
+      resume();
       before?.focus?.({ preventScroll: true });
     };
   }, [lenis]);
@@ -253,7 +257,7 @@ export function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={work.title}
-      className="fixed inset-0 z-[90] flex flex-col bg-abyss/95 backdrop-blur-xl"
+      className="fixed inset-0 z-[90] flex flex-col bg-abyss"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -328,7 +332,7 @@ export function Lightbox({
               type="button"
               onClick={() => step(-1)}
               aria-label="Previous piece"
-              className="absolute left-3 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-line-strong bg-abyss/50 text-paper backdrop-blur transition-colors hover:border-teal md:grid lg:left-6"
+              className="absolute left-3 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-line-strong bg-abyss/75 text-paper transition-colors hover:border-teal md:grid lg:left-6"
             >
               <ChevronLeft className="size-5" />
             </button>
@@ -336,7 +340,7 @@ export function Lightbox({
               type="button"
               onClick={() => step(1)}
               aria-label="Next piece"
-              className="absolute right-3 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-line-strong bg-abyss/50 text-paper backdrop-blur transition-colors hover:border-teal md:grid lg:right-6"
+              className="absolute right-3 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-line-strong bg-abyss/75 text-paper transition-colors hover:border-teal md:grid lg:right-6"
             >
               <ChevronRight className="size-5" />
             </button>

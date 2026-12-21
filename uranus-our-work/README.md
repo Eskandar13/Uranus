@@ -8,6 +8,15 @@ Built with Next.js 16 as a static site (the `out/` folder), the same stack as Mo
 - **What we make:** the Warp Carousel, one card per category. Clicking the front card jumps to that category.
 - **Contact:** the Aether Flow particle network.
 
+To stay light on phones and laptops, the effects:
+
+- stop drawing when they are off screen, in a hidden tab, or under the full-screen viewer (`lib/effects-pause.ts`); the planet also stops once less than a fifth of it shows;
+- redraw at a capped rate instead of the screen's refresh rate (120 or 144 Hz on many screens): the planet 30 times a second while it only turns, 60 while it is dragged, pointed at or a rock flies; the carousel at most 60; the particles 30, or 60 under the mouse;
+- draw at most 1.5 pixels per CSS pixel (the planet's inner scene at 1, without multisampling);
+- use fewer rocks and 24 frames a second on weak devices (4 or fewer processor cores, or 4 GB of memory or less).
+
+Only the nav and the filter bar use a background blur; small labels and buttons use solid fills.
+
 ## Run it
 
 ```bash

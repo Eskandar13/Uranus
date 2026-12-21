@@ -91,7 +91,7 @@ export function Coverflow({ works, label, onOpen }: { works: Work[]; label: (w: 
                 <img src={w.poster} srcSet={srcSet(w.poster)} sizes="(max-width: 640px) 70vw, 420px" alt="" loading="lazy" decoding="async" draggable={false} className="size-full object-cover" />
               )}
               {w.sample && o === 0 && (
-                <span className="absolute right-3 top-3 rounded-full bg-abyss/55 px-2.5 py-1 text-[0.7rem] font-medium text-haze backdrop-blur-md">
+                <span className="absolute right-3 top-3 rounded-full bg-abyss/75 px-2.5 py-1 text-[0.7rem] font-medium text-haze">
                   Sample
                 </span>
               )}

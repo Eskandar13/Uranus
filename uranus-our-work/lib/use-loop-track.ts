@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { effectsPaused, onEffectsPause } from "@/lib/effects-pause";
 
 /*
  * An endless row that drifts on its own and that visitors can move themselves:
@@ -69,12 +70,12 @@ export function useLoopTrack({ secondsPerLoop }: Options) {
       if (Math.abs(velocity) < 2) velocity = 0;
       apply();
       // Keep going while something moves; an idle row costs nothing until the next kick().
-      if (onScreen && !document.hidden && (drift !== 0 || velocity !== 0 || want !== 0)) {
+      if (onScreen && !document.hidden && !effectsPaused() && (drift !== 0 || velocity !== 0 || want !== 0)) {
         raf = requestAnimationFrame(frame);
       }
     };
     const kick = () => {
-      if (raf || !onScreen || document.hidden) return;
+      if (raf || !onScreen || document.hidden || effectsPaused()) return;
       last = performance.now();
       raf = requestAnimationFrame(frame);
     };
@@ -245,6 +246,11 @@ export function useLoopTrack({ secondsPerLoop }: Options) {
     viewport.addEventListener("focusout", onFocusOut);
     viewport.addEventListener("scroll", onScroll);
     document.addEventListener("visibilitychange", onVisibility);
+    const offPause = onEffectsPause((paused) => {
+      if (!paused) return kick();
+      cancelAnimationFrame(raf);
+      raf = 0;
+    });
 
     return () => {
       cancelAnimationFrame(raf);
@@ -264,6 +270,7 @@ export function useLoopTrack({ secondsPerLoop }: Options) {
       viewport.removeEventListener("focusout", onFocusOut);
       viewport.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibility);
+      offPause();
       nudgeRef.current = () => {};
     };
   }, [secondsPerLoop]);

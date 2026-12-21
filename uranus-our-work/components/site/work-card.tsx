@@ -45,12 +45,12 @@ function WebsiteCard({ work, label, delay, reduce }: { work: Work; label: string
                 className="absolute inset-0 size-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.035]"
               />
             )}
-            <span className="absolute bottom-3 right-3 flex h-8 items-center gap-1 rounded-full bg-abyss/60 px-3 text-[0.75rem] font-medium text-paper backdrop-blur-md transition-colors group-hover:bg-coral">
+            <span className="absolute bottom-3 right-3 flex h-8 items-center gap-1 rounded-full bg-abyss/80 px-3 text-[0.75rem] font-medium text-paper transition-colors group-hover:bg-coral">
               Visit site
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </span>
             {work.sample && (
-              <span className="absolute right-3 top-3 hidden rounded-full bg-abyss/55 px-2.5 py-1 text-[0.7rem] font-medium text-haze backdrop-blur-md sm:block">
+              <span className="absolute right-3 top-3 hidden rounded-full bg-abyss/75 px-2.5 py-1 text-[0.7rem] font-medium text-haze sm:block">
                 Sample
               </span>
             )}
@@ -144,24 +144,24 @@ export function WorkCard({
 
           <span className="absolute left-3 top-3 flex gap-1.5">
             {Icon && (
-              <span className="grid size-8 place-items-center rounded-full bg-abyss/55 backdrop-blur-md">
+              <span className="grid size-8 place-items-center rounded-full bg-abyss/75">
                 <Icon className="size-3.5 text-paper" aria-hidden="true" />
               </span>
             )}
             {work.category === "ai" && (
-              <span className="flex h-8 items-center gap-1 rounded-full bg-abyss/55 px-2.5 text-[0.75rem] font-semibold text-ice backdrop-blur-md">
+              <span className="flex h-8 items-center gap-1 rounded-full bg-abyss/75 px-2.5 text-[0.75rem] font-semibold text-ice">
                 <Sparkles className="size-3" aria-hidden="true" />
                 AI
               </span>
             )}
             {work.type === "gallery" && work.images && (
-              <span className="flex h-8 items-center rounded-full bg-abyss/55 px-2.5 text-[0.75rem] font-medium text-paper backdrop-blur-md">
+              <span className="flex h-8 items-center rounded-full bg-abyss/75 px-2.5 text-[0.75rem] font-medium text-paper">
                 {work.images.length} slides
               </span>
             )}
           </span>
           {work.sample && (
-            <span className="absolute right-3 top-3 hidden rounded-full bg-abyss/55 px-2.5 py-1 text-[0.7rem] font-medium text-haze backdrop-blur-md sm:block">
+            <span className="absolute right-3 top-3 hidden rounded-full bg-abyss/75 px-2.5 py-1 text-[0.7rem] font-medium text-haze sm:block">
               Sample
             </span>
           )}

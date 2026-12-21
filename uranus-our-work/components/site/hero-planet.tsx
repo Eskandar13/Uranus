@@ -63,7 +63,20 @@ const TABLET: Partial<BeltPlanetParams> = {
   dust: 0.4,
 };
 
-type Mode = { params: Partial<BeltPlanetParams>; interactive: boolean; renderScale: number };
+type Mode = { params: Partial<BeltPlanetParams>; interactive: boolean; renderScale: number; idleFps: number };
+
+/** Devices with few processor cores or little memory get fewer rocks and dust, and a slower turn. */
+const lighter = (p: Partial<BeltPlanetParams>): Partial<BeltPlanetParams> => ({
+  ...p,
+  rocks: Math.round((p.rocks ?? 2400) * 0.6),
+  dust: (p.dust ?? 0.5) * 0.7,
+});
+const LITE = new Map([DESKTOP, MOBILE, TABLET].map((p) => [p, lighter(p)]));
+
+function isWeakDevice() {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
+}
 
 /**
  * True when WebGL runs on a real GPU and the device is not very low-end. Without a GPU the browser
@@ -125,10 +138,13 @@ export function HeroPlanet({ scopeId }: { scopeId: string }) {
     const pick = () => {
       const phone = window.matchMedia("(max-width: 767px)").matches;
       const coarse = window.matchMedia("(pointer: coarse)").matches;
+      const base = wide.matches ? DESKTOP : phone ? MOBILE : TABLET;
+      const weak = isWeakDevice();
       setMode({
-        params: wide.matches ? DESKTOP : phone ? MOBILE : TABLET,
+        params: weak ? (LITE.get(base) ?? base) : base,
         interactive: !coarse,
         renderScale: phone ? 0.6 : 1,
+        idleFps: weak ? 24 : 30,
       });
     };
     const stop = afterLoad(() => {
@@ -154,6 +170,7 @@ export function HeroPlanet({ scopeId }: { scopeId: string }) {
           shatter={mode.interactive}
           scope={scope}
           renderScale={mode.renderScale}
+          idleFps={mode.idleFps}
           onReady={() => setReady(true)}
           aria-label="Uranus with a ring of rocks orbiting it"
         />

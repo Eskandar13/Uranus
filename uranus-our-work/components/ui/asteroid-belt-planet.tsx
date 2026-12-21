@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import * as THREE from "three"
+import { effectsPaused, onEffectsPause } from "@/lib/effects-pause"
 
 /**
  * Asteroid Belt Planet — a pale, cratered planet with a dense, tilted belt of
@@ -138,6 +139,10 @@ export type AsteroidBeltPlanetProps = {
   time?: number
   /** Drawing-buffer scale on top of devicePixelRatio. The piece lowers it by itself if frames run long. */
   renderScale?: number
+  /** Uranus edit: redraws per second while the planet only turns (default 30)… */
+  idleFps?: number
+  /** …and while someone drags it, moves the mouse over it or a thrown rock flies (default 60). */
+  activeFps?: number
   /** Called once, after the first frame is on screen. */
   onReady?: () => void
   /** Content laid over the scene, such as a headline. */
@@ -905,6 +910,8 @@ type Scene = {
   step: (dt: number, w: number, h: number) => void
   /** The loose rock as a circle in CSS px, for hit tests. */
   rockCircle: (w: number, h: number) => { x: number; y: number; r: number } | null
+  /** Uranus edit: true while a thrown rock is loose. */
+  busy: () => boolean
   /** Break CSS points (sampled glyphs) into grains that drift back into the belt. */
   burstScreen: (pts: number[], hitX: number, hitY: number, w: number, h: number) => void
 }
@@ -1150,7 +1157,8 @@ function buildScene(renderer: THREE.WebGLRenderer, P: BeltPlanetParams, paramsRe
   }
 
   // ---- post ----------------------------------------------------------------------
-  const sceneTarget = keep(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }))
+  // Uranus edit: no multisampling (was 4x). The stipple pass turns edges into dots anyway.
+  const sceneTarget = keep(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }))
   const postMat = keep(
     new THREE.ShaderMaterial({
       uniforms: {
@@ -1525,8 +1533,9 @@ function buildScene(renderer: THREE.WebGLRenderer, P: BeltPlanetParams, paramsRe
 
   const render: Scene["render"] = ({ time, width, height, dpr, par, quality, tiltOffset }) => {
     const p = paramsRef.current
-    // Scene buffer: capped at 1.5x, below the canvas on dense screens.
-    const sceneScale = (Math.min(dpr, 1.5) / dpr) * quality
+    // Scene buffer: at most one pixel per CSS pixel (Uranus edit, was 1.5x), below the canvas on
+    // dense screens. The stipple pass samples it in cells, so the difference does not show.
+    const sceneScale = (Math.min(dpr, 1) / dpr) * quality
     const sw = Math.max(1, Math.round(width * sceneScale))
     const sh = Math.max(1, Math.round(height * sceneScale))
     if (sceneTarget.width !== sw || sceneTarget.height !== sh) sceneTarget.setSize(sw, sh)
@@ -1625,6 +1634,7 @@ function buildScene(renderer: THREE.WebGLRenderer, P: BeltPlanetParams, paramsRe
     step,
     rockCircle,
     burstScreen,
+    busy: () => free !== null,
     dispose: () => {
       cancelled = true
       if (free) {
@@ -1646,6 +1656,8 @@ export default function AsteroidBeltPlanet({
   reform = 9000,
   time: fixedTime,
   renderScale = 1,
+  idleFps = 30,
+  activeFps = 60,
   onReady,
   children,
   className = "",
@@ -1713,7 +1725,8 @@ export default function AsteroidBeltPlanet({
     const resize = () => {
       cssW = Math.max(1, canvas.clientWidth)
       cssH = Math.max(1, canvas.clientHeight)
-      dpr = Math.min(window.devicePixelRatio || 1, 2) * Math.max(0.25, renderScale)
+      // Uranus edit: capped at 1.5x (was 2x); the dots stay crisp and there are far fewer pixels.
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5) * Math.max(0.25, renderScale)
       width = Math.max(1, Math.floor(canvas.clientWidth * dpr))
       height = Math.max(1, Math.floor(canvas.clientHeight * dpr))
       renderer.setSize(width, height, false)
@@ -1725,6 +1738,7 @@ export default function AsteroidBeltPlanet({
     let par: [number, number] = [0, 0]
     let target: [number, number] | null = null
     let lastPointer = -Infinity
+    let lastBurst = -Infinity
     // Drag: horizontal flings the belt round (extra orbit time per second),
     // vertical opens or closes it. Both ease back after release.
     let fling = 0
@@ -1814,17 +1828,22 @@ export default function AsteroidBeltPlanet({
 
     // ---- only spend the GPU while it is on screen and the tab is visible -----------
     let onScreen = true
-    const running = () => prepared && onScreen && !document.hidden && !still
+    const running = () => prepared && onScreen && !document.hidden && !effectsPaused() && !still
     const wake = () => {
       if (running() && !raf) {
         last = performance.now()
         raf = requestAnimationFrame(frame)
       }
     }
-    const io = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting
-      wake()
-    })
+    // Uranus edit: a sliver left under the top bar is not worth a full redraw, so it stops below a fifth.
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const seen = Math.min(entry.boundingClientRect.height, window.innerHeight)
+        onScreen = entry.isIntersecting && entry.intersectionRect.height >= seen * 0.2
+        wake()
+      },
+      { threshold: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4] },
+    )
     io.observe(root)
     const onVisibility = () => {
       if (document.hidden) {
@@ -1833,6 +1852,12 @@ export default function AsteroidBeltPlanet({
       } else wake()
     }
     document.addEventListener("visibilitychange", onVisibility)
+    // Uranus edit: stop under the full-screen viewer.
+    const offPause = onEffectsPause((paused) => {
+      if (!paused) return wake()
+      cancelAnimationFrame(raf)
+      raf = 0
+    })
 
     let last = performance.now()
     let slowFrames = 0
@@ -1840,6 +1865,14 @@ export default function AsteroidBeltPlanet({
     const frame = (now: number) => {
       raf = 0
       if (!running()) return
+      // Uranus edit: the slow turn needs only idleFps; dragging, pointing and throwing get activeFps.
+      // Without this it redrew at the screen's rate: 120 or 144 times a second on many screens.
+      const active = drag !== null || built.busy() || clock - lastPointer < 1.5 || clock - lastBurst < 3
+      const interval = 1000 / (active ? activeFps : idleFps)
+      if (now - last < interval - 3) {
+        raf = requestAnimationFrame(frame)
+        return
+      }
       const raw = now - last
       const dt = Math.min(raw / 1000, 0.05)
       last = now
@@ -1860,6 +1893,7 @@ export default function AsteroidBeltPlanet({
           const ny = Math.max(b.top - r.top, Math.min(hit.y, b.bottom - r.top))
           if (Math.hypot(nx - hit.x, ny - hit.y) > hit.r) return
           built.burstScreen(glyphPoints(el, r, 4500), hit.x, hit.y, cssW, cssH)
+          lastBurst = clock
           el.style.visibility = "hidden"
           broken.set(el, clock)
         })
@@ -1880,7 +1914,7 @@ export default function AsteroidBeltPlanet({
       // Adaptive resolution: a run of long frames lowers the scene buffer, once.
       if (sampled < 300 && raw < 250) {
         sampled++
-        if (raw > 26) slowFrames++
+        if (raw > interval + 12) slowFrames++
         if (sampled % 60 === 0) {
           if (slowFrames > 30 && quality > 0.55) quality *= 0.8
           slowFrames = 0
@@ -1910,6 +1944,7 @@ export default function AsteroidBeltPlanet({
       observer.disconnect()
       io.disconnect()
       document.removeEventListener("visibilitychange", onVisibility)
+      offPause()
       root.removeEventListener("pointermove", onMove)
       root.removeEventListener("pointerleave", onLeave)
       root.removeEventListener("pointerdown", onDown)
@@ -1923,7 +1958,7 @@ export default function AsteroidBeltPlanet({
       renderer.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [interactive, shatter, reform, reduced, renderScale, generation, key, fixedTime === undefined])
+  }, [interactive, shatter, reform, reduced, renderScale, idleFps, activeFps, generation, key, fixedTime === undefined])
 
   const [ir, ig, ib] = hexToRgb(P.ink).map((v) => Math.round(v * 255))
   const cssHeight = typeof height === "number" ? height + "px" : height
