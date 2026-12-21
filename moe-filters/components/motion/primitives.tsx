@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useMotionValue, useReducedMotion, useSpring, type HTMLMotionProps } from "motion/react";
+import { motion, useInView, useMotionValue, useReducedMotion, useSpring, type HTMLMotionProps } from "motion/react";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
 
@@ -122,13 +122,25 @@ export function useSpotlight<T extends HTMLElement>() {
   return { ref, onPointerMove };
 }
 
+/**
+ * A pulsing dot that pulses 3 times each time it comes into view, then rests. A dot that pulsed
+ * forever kept the browser redrawing the whole page at the screen's refresh rate.
+ */
+export function PulseDot({ className }: { className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { amount: 1 });
+  return (
+    <span ref={ref} className={cn("relative flex size-2", className)}>
+      {inView && <span className="absolute inset-0 rounded-full bg-signal animate-ping-3" />}
+      <span className="relative size-2 rounded-full bg-signal" />
+    </span>
+  );
+}
+
 export function Eyebrow({ children, className, tone = "dark" }: { children: React.ReactNode; className?: string; tone?: "dark" | "light" }) {
   return (
     <span className={cn("eyebrow inline-flex items-center gap-3", tone === "dark" ? "text-fg-muted" : "text-ink-muted", className)}>
-      <span className="relative flex size-2">
-        <span className="absolute inset-0 rounded-full bg-signal animate-ping-slow" />
-        <span className="relative size-2 rounded-full bg-signal" />
-      </span>
+      <PulseDot />
       {children}
     </span>
   );

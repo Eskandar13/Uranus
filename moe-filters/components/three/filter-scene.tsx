@@ -337,15 +337,16 @@ function FilterElement({ progress, reduced }: { progress: MotionValue<number>; r
 
 /**
  * Drives the canvas (frameloop "demand") at a capped rate instead of the screen's refresh rate:
- * 30 frames a second while the filter just turns, 60 for a moment after the pointer moves or the
- * page scrolls and during the opening animation. Weak devices get 24 / 30.
+ * 30 frames a second during the opening animation, 24 while the filter just turns, and 60 for a
+ * moment after the pointer moves or the page scrolls. Weak devices get 24 / 20 / 30.
  */
-function FrameDriver({ progress, visible, weak }: { progress: MotionValue<number>; visible: boolean; weak: boolean }) {
+function FrameDriver({ progress, visible, focused, weak }: { progress: MotionValue<number>; visible: boolean; focused: boolean; weak: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     if (!visible) return;
     let raf = 0;
-    let activeUntil = performance.now() + 2500; // opening animation
+    const openingUntil = performance.now() + 2500;
+    let activeUntil = 0;
     const gate = createFrameGate();
     const bump = () => {
       activeUntil = performance.now() + 1200;
@@ -354,8 +355,9 @@ function FrameDriver({ progress, visible, weak }: { progress: MotionValue<number
     const unsubscribe = progress.on("change", bump);
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const active = now < activeUntil;
-      const fps = weak ? (active ? 30 : 24) : active ? 60 : 30;
+      // another window has focus: finish the opening animation, then hold the last frame
+      if (!focused && now > openingUntil) return;
+      const fps = now < activeUntil ? (weak ? 30 : 60) : now < openingUntil ? (weak ? 24 : 30) : weak ? 20 : 24;
       if (gate(now, fps)) invalidate();
     };
     raf = requestAnimationFrame(loop);
@@ -364,7 +366,7 @@ function FrameDriver({ progress, visible, weak }: { progress: MotionValue<number
       window.removeEventListener("pointermove", bump);
       unsubscribe();
     };
-  }, [invalidate, progress, visible, weak]);
+  }, [invalidate, progress, visible, focused, weak]);
   return null;
 }
 
@@ -374,16 +376,18 @@ function Rig({
   mobile,
   weak,
   visible,
+  focused,
 }: {
   progress: MotionValue<number>;
   reduced: boolean;
   mobile: boolean;
   weak: boolean;
   visible: boolean;
+  focused: boolean;
 }) {
   return (
     <>
-      <FrameDriver progress={progress} visible={visible} weak={weak || reduced} />
+      <FrameDriver progress={progress} visible={visible} focused={focused} weak={weak || reduced} />
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 5, 4]} intensity={1.9} color="#fff4d6" />
       <directionalLight position={[-4, 1.5, -3]} intensity={1.6} color="#46c486" />
@@ -395,7 +399,7 @@ function Rig({
       </Environment>
       <group scale={mobile ? 0.8 : 0.8}>
         <FilterElement progress={progress} reduced={reduced} />
-        {!reduced && <Dust count={weak ? 300 : mobile ? 420 : 900} progress={progress} />}
+        {!reduced && <Dust count={weak ? 300 : mobile ? 420 : 600} progress={progress} />}
       </group>
     </>
   );
@@ -431,6 +435,8 @@ export default function FilterScene({
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [focused, setFocused] = useState(true);
+  const [ready, setReady] = useState(false);
   const [env, setEnv] = useState<{ ok: boolean; reduced: boolean; mobile: boolean; weak: boolean; dpr: number } | null>(null);
 
   useEffect(() => {
@@ -442,19 +448,40 @@ export default function FilterScene({
       weak,
       dpr: maxCanvasDpr(weak),
     });
+    // Build the 3D scene only once the page has painted and the browser is idle, so its setup
+    // (shaders, lighting, geometry) doesn't compete with the first screen appearing.
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    let idle = 0;
+    const timer = window.setTimeout(() => {
+      if (w.requestIdleCallback) idle = w.requestIdleCallback(() => setReady(true), { timeout: 1200 });
+      else setReady(true);
+    }, 150);
+    // Stop drawing while another window or tab has focus.
+    const onFocus = () => setFocused(true);
+    const onBlur = () => setFocused(false);
+    setFocused(document.hasFocus());
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("blur", onBlur);
     const el = wrap.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "100px" });
-    io.observe(el);
-    return () => io.disconnect();
+    const io = el ? new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "100px" }) : null;
+    if (el && io) io.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle && w.cancelIdleCallback) w.cancelIdleCallback(idle);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("blur", onBlur);
+      io?.disconnect();
+    };
   }, []);
+
 
   return (
     <div ref={wrap} className={className}>
       {env && !env.ok && fallback}
-      {env?.ok && (
+      {env?.ok && ready && (
         <GLBoundary fallback={fallback}>
           <Canvas
+            className="animate-fade-in"
             frameloop={visible ? "demand" : "never"}
             dpr={[1, env.dpr]}
             camera={{ position: [0, 0.35, 6.2], fov: 32 }}
@@ -462,7 +489,7 @@ export default function FilterScene({
             style={{ background: "transparent" }}
             aria-hidden
           >
-            <Rig progress={progress} reduced={env.reduced} mobile={env.mobile} weak={env.weak} visible={visible} />
+            <Rig progress={progress} reduced={env.reduced} mobile={env.mobile} weak={env.weak} visible={visible} focused={focused} />
           </Canvas>
         </GLBoundary>
       )}

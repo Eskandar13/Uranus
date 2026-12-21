@@ -61,14 +61,23 @@ would otherwise redraw them 144 times a second). Helpers live in `lib/perf.ts`.
 
 | Part | Redraws per second | Canvas resolution |
 | --- | --- | --- |
-| 3D filter (hero) | 30 while it turns, 60 for a moment after the mouse moves or the page scrolls | at most 1.5x |
+| 3D filter (hero) | 30 during the opening, 24 while it turns, 60 for a moment after the mouse moves or the page scrolls | at most 1.5x |
 | Filtration simulation | 30, 60 while the pointer stirs the flow | at most 1.5x |
 | Warp Carousel | 60 in the fast part of a spin, 30 in its slow end, none while resting | at most 1.5x |
 
-- Each stops completely when scrolled off screen. CSS animations (spinning graphics, tape, pulsing dots) and the card
-  drawings' loops pause when more than a screen away and restart a screen early, so they always look like they run.
-- Weak devices (4 cores or fewer, or 4 GB of memory or less) get 24–30 redraws a second, 1.25x resolution and fewer dust particles.
+- **No endless decorative loops on screen.** While any animation runs, the browser redraws the whole page at the
+  screen's refresh rate, and that (not the 3D) was most of the load. So the pulsing dots pulse 3 times each time
+  they come into view, and the "Scroll" hint sweeps 4 times and fades once the visitor scrolls.
+- Each effect stops when scrolled off screen. CSS animations (spinning graphics, tape) and the card drawings' loops
+  pause out of view and restart about a quarter of a screen early, so they always look like they run.
+- The 3D scene is built once the page has painted and the browser is idle, and holds its last frame while another
+  window has focus. The carousel paints its card pictures only when it gets within a screen.
+- Weak devices (4 cores or fewer, or 4 GB of memory or less) get 20–30 redraws a second, 1.25x resolution and fewer dust particles.
 - The film grain and the blurred hero glows were measured and cost nothing noticeable, so they stay.
+
+Measured in the Claude app's browser pane on a 144 Hz screen (Windows GPU/CPU counters), first screen: before
+51–57% GPU and 15% CPU; after 20% GPU and 5% CPU with the 3D turning, 11% GPU (an empty page's level) once
+another window has focus.
 
 ## Accessibility and fallbacks
 

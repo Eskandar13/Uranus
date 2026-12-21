@@ -1117,6 +1117,9 @@ export function WarpCarousel({
     let W = 0;
     let H = 0;
     let unit = 1;
+    // Moe Filters: the card pictures are painted (CPU-heavy) only once the carousel is within a
+    // screen of the viewport, not while the page is loading.
+    let near = false;
     const resize = () => {
       const r = wrap.getBoundingClientRect();
       const dpr = maxCanvasDpr(); // Moe Filters: at most 1.5x (was 2x)
@@ -1127,7 +1130,7 @@ export function WarpCarousel({
       // the 720 unit stage fills the width; short, wide boxes shrink it so the cards always fit the height
       unit = Math.min(W / 720, H / 440);
       const want = Math.min(1024, Math.max(256, Math.round(CW * unit * 1.25)));
-      if (want !== texW) paintAll(want);
+      if (near && want !== texW) paintAll(want);
     };
 
     const poseSet = (P: number) => {
@@ -1309,6 +1312,17 @@ export function WarpCarousel({
       setVisible(inView && document.visibilityState === "visible");
     });
     io.observe(wrap);
+    const nearIo = new IntersectionObserver(
+      (ents) => {
+        if (near || !ents.some((e) => e.isIntersecting)) return;
+        near = true;
+        nearIo.disconnect();
+        resize();
+        draw(performance.now() / 1000);
+      },
+      { rootMargin: "100% 0px 100% 0px" },
+    );
+    nearIo.observe(wrap);
     const onVis = () => setVisible(inView && document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVis);
 
@@ -1345,6 +1359,7 @@ export function WarpCarousel({
       if (wake) window.clearTimeout(wake);
       ro.disconnect();
       io.disconnect();
+      nearIo.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);

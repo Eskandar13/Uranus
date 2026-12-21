@@ -1,9 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
 import dynamic from "next/dynamic";
 import { ArrowDown, ArrowUpRight, Phone } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Roundel } from "@/components/brand/logo";
 import { EASE, Eyebrow, Magnetic, SplitWords } from "@/components/motion/primitives";
 import { useLenis } from "@/components/motion/smooth-scroll";
@@ -29,6 +29,10 @@ export function Hero({ d }: { d: Dict }) {
   const textOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
   const sceneY = useTransform(scrollYProgress, [0, 1], ["0%", reduce ? "0%" : "18%"]);
   const glowScale = useTransform(scrollYProgress, [0, 1], [1, 1.4]);
+  const [scrolled, setScrolled] = useState(false);
+  useMotionValueEvent(scrollYProgress, "change", (v) => {
+    if (v > 0.02 && !scrolled) setScrolled(true);
+  });
 
   const toFinder = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -139,20 +143,23 @@ export function Hero({ d }: { d: Dict }) {
         </div>
       </div>
 
-      {/* scroll cue */}
+      {/* scroll cue: a few sweeps, then still; it fades away once the visitor scrolls */}
       <motion.div
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.6 }}
+        animate={{ opacity: scrolled ? 0 : 1 }}
+        transition={{ delay: scrolled ? 0 : 1.6, duration: 0.5 }}
         className="pointer-events-none absolute bottom-28 end-[var(--gutter)] z-10 hidden flex-col items-center gap-3 lg:flex"
       >
         <span className="eyebrow text-fg-dim [writing-mode:vertical-rl]">{d.hero.scroll}</span>
         <span className="relative h-14 w-px overflow-hidden bg-line-strong">
-          <motion.span
-            className="absolute inset-x-0 top-0 h-5 bg-signal"
-            animate={reduce ? undefined : { y: ["-100%", "300%"] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          />
+          {!scrolled && (
+            <motion.span
+              className="absolute inset-x-0 top-0 h-5 bg-signal"
+              initial={{ y: "-100%" }}
+              animate={reduce ? undefined : { y: ["-100%", "300%"] }}
+              transition={{ duration: 1.8, repeat: 4, ease: "easeInOut", delay: 1.6 }}
+            />
+          )}
         </span>
         <ArrowDown className="size-3.5 text-fg-dim" />
       </motion.div>

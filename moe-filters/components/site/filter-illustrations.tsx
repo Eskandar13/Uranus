@@ -21,8 +21,8 @@ const draw: Variants = {
 
 /**
  * Whether the looping parts (drops, flow, dust, gears) should run: only while the drawing is
- * within about one screen of the viewport, so they already move when you arrive, and never for
- * people who prefer reduced motion.
+ * on screen or about a quarter of a screen away, so they already move when you arrive, and never
+ * for people who prefer reduced motion.
  */
 const LoopsOn = createContext(true);
 function useLoops() {
@@ -297,7 +297,7 @@ const ART: Record<FilterKey, () => React.JSX.Element> = { oil: Oil, air: Air, ca
 
 export function FilterIllustration({ k }: { k: FilterKey }) {
   const ref = useRef<HTMLDivElement>(null);
-  const near = useInView(ref, { margin: "100% 0px 100% 0px" });
+  const near = useInView(ref, { margin: "25% 0px 25% 0px" });
   const Art = ART[k];
   return (
     <div ref={ref} className="h-full w-full">

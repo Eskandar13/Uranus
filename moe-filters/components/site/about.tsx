@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eyebrow, Reveal, SplitWords } from "@/components/motion/primitives";
 import type { CityKey, Dict } from "@/lib/i18n";
@@ -112,6 +112,9 @@ function Coverage({ d }: { d: Dict }) {
   const [hover, setHover] = useState<CityKey | null>(null);
   const [auto, setAuto] = useState(0);
   const reduce = useReducedMotion();
+  // the HQ marker pulses 3 times each time the map comes into view, then rests
+  const mapRef = useRef<SVGSVGElement>(null);
+  const mapInView = useInView(mapRef, { amount: 0.4 });
   const hq = SYRIA_CITIES.latakia;
   const cities = useMemo(() => (Object.keys(SYRIA_CITIES) as CityKey[]).filter((c) => c !== "latakia"), []);
 
@@ -159,6 +162,7 @@ function Coverage({ d }: { d: Dict }) {
 
         <Reveal className="lg:col-span-7" delay={0.1}>
           <motion.svg
+            ref={mapRef}
             viewBox={`-200 -40 ${SYRIA_VIEWBOX.w + 260} ${SYRIA_VIEWBOX.h + 80}`}
             className="h-auto w-full"
             role="img"
@@ -225,8 +229,8 @@ function Coverage({ d }: { d: Dict }) {
             })}
             {/* HQ */}
             <motion.g variants={{ hidden: { opacity: 0, scale: 0.6 }, show: { opacity: 1, scale: 1, transition: { delay: 0.2 } } }}>
-              {!reduce && (
-                <circle cx={hq[0]} cy={hq[1]} r={12} fill="#f2e11b" className="origin-center animate-ping-slow" style={{ transformBox: "fill-box" }} />
+              {!reduce && mapInView && (
+                <circle cx={hq[0]} cy={hq[1]} r={12} fill="#f2e11b" className="origin-center animate-ping-3" style={{ transformBox: "fill-box" }} />
               )}
               <circle cx={hq[0]} cy={hq[1]} r={12} fill="#f2e11b" />
               <circle cx={hq[0]} cy={hq[1]} r={4.5} fill="#03110a" />
